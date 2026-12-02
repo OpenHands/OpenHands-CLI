@@ -59,7 +59,7 @@ class LocalFileStore(ConversationStore):
                 conversations.append(metadata)
 
         # Sort by creation date, latest first
-        conversations.sort(key=lambda x: x.created_at, reverse=True)
+        conversations.sort(key=lambda x: x.created_at.timestamp(), reverse=True)
         return conversations[:limit]
 
     def get_metadata(self, conversation_id: str) -> ConversationMetadata | None:

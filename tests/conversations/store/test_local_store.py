@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -53,6 +53,20 @@ class TestLocalFileStore:
         assert convs[0].id == conv_id
         assert convs[0].title == "Hello world"
         assert convs[0].created_at == datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
+
+    def test_list_conversations_sorts_local_and_offset_timestamps(self, store, tmp_path):
+        local_time = datetime(2026, 1, 2, 12)
+        previous_time = local_time.astimezone(UTC) - timedelta(minutes=1)
+        for conversation_id, timestamp in [
+            ("older", previous_time),
+            ("newer", local_time),
+        ]:
+            store.create(conversation_id)
+            event = tmp_path / conversation_id / "events" / "event-001.json"
+            event.write_text(json.dumps({"timestamp": timestamp.isoformat()}))
+
+        assert [item.id for item in store.list_conversations()] == ["newer", "older"]
+        assert store.list_conversations(limit=1)[0].id == "newer"
 
     def test_exists(self, store, tmp_path):
         conv_id = "exists-check"
