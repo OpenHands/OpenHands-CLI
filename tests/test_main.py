@@ -31,6 +31,16 @@ def test_main_parser_accepts_task_and_file_flags():
     assert args.file == "README.md"
 
 
+@pytest.mark.parametrize("argv", [["--last"], ["acp", "--last"]])
+def test_last_requires_resume(monkeypatch, capsys, argv):
+    monkeypatch.setattr(sys, "argv", ["openhands", *argv])
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
+    assert "--last flag requires --resume" in capsys.readouterr().err
+
+
 class TestMainEntryPoint:
     """Test the main entry point behavior."""
 

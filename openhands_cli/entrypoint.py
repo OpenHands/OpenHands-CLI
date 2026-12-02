@@ -49,12 +49,6 @@ def handle_resume_logic(args: argparse.Namespace) -> str | None:
     """
     # Check if --last flag is used
     if args.last:
-        if args.resume is None:
-            console.print(
-                "Error: --last flag requires --resume", style=OPENHANDS_THEME.warning
-            )
-            return None
-
         # Get the latest conversation ID
         from openhands_cli.conversations.store.local import LocalFileStore
 
@@ -96,6 +90,8 @@ def main() -> None:
     """
     parser = create_main_parser()
     args = parser.parse_args()
+    if args.last and args.resume is None:
+        parser.error("--last flag requires --resume")
 
     # Handle --json flag (only works with --headless)
     json_mode = args.json and args.headless
