@@ -1,0 +1,44 @@
+---
+name: Check published CLI versions
+
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '31 9 * * 1'
+
+permissions:
+    contents: read
+
+jobs:
+    compare:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Compare the installer, latest stable release, and PyPI
+              shell: python
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  import json
+                  import os
+                  import re
+                  from urllib.request import Request, urlopen
+
+                  latest = Request(
+                      "https://api.github.com/repos/OpenHands/OpenHands-CLI/releases/latest",
+                      headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}"},
+                  )
+                  with urlopen(latest, timeout=30) as response:
+                      release = json.load(response)["tag_name"].removeprefix("v")
+                  with urlopen("https://pypi.org/pypi/openhands/json", timeout=30) as response:
+                      pypi = json.load(response)["info"]["version"]
+                  with urlopen("https://install.openhands.dev/install.sh", timeout=30) as response:
+                      script = response.read().decode("utf-8")
+
+                  versions = re.findall(r'^VERSION="([^"\r\n]+)"[ \t]*\r?$', script, re.MULTILINE)
+                  if len(versions) != 1:
+                      raise SystemExit(f"Expected one installer VERSION assignment, found {len(versions)}")
+                  installer = versions[0]
+                  print(f"GitHub release: {release}\nPyPI: {pypi}\nInstaller: {installer}")
+                  if installer != release or pypi != release:
+                      raise SystemExit("Published CLI versions differ")
