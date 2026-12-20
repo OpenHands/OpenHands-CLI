@@ -11,7 +11,12 @@ from textual.containers import VerticalScroll
 from textual.widgets import Static
 
 from openhands.sdk import Action, MessageEvent, TextContent
-from openhands.sdk.event import ActionEvent, AgentErrorEvent, UserRejectObservation
+from openhands.sdk.event import (
+    ActionEvent,
+    AgentErrorEvent,
+    HookExecutionEvent,
+    UserRejectObservation,
+)
 from openhands.sdk.event.conversation_error import ConversationErrorEvent
 from openhands.sdk.llm import MessageToolCall
 from openhands.tools.terminal.definition import TerminalAction
@@ -408,6 +413,75 @@ class TestEventSymbolColor:
             assert collapsible is not None
             # The CollapsibleTitle should have the error color
             assert collapsible._title.symbol_color == OPENHANDS_THEME.error
+
+
+class TestHookExecutionEventHandling:
+    """Tests for HookExecutionEvent handling in the visualizer."""
+
+    @staticmethod
+    def _make_hook_event(**overrides) -> HookExecutionEvent:
+        defaults = {
+            "hook_event_type": "Stop",
+            "hook_command": "echo ok",
+            "success": True,
+            "exit_code": 0,
+        }
+        return HookExecutionEvent(**{**defaults, **overrides})
+
+    @pytest.mark.parametrize(
+        ("overrides", "expected_title"),
+        [
+            ({}, "Hook Executed: Stop"),
+            ({"blocked": True, "exit_code": 2}, "Hook Blocked: Stop"),
+            ({"success": False, "exit_code": 1}, "Hook Failed: Stop"),
+            (
+                {
+                    "hook_event_type": "PreToolUse",
+                    "tool_name": "terminal",
+                },
+                "Hook Executed: PreToolUse (terminal)",
+            ),
+        ],
+    )
+    def test_hook_event_collapsible_title(
+        self,
+        visualizer,
+        mock_cli_settings,
+        overrides,
+        expected_title: str,
+    ):
+        """Hook execution events get descriptive titles instead of UNKNOWN."""
+        event = self._make_hook_event(**overrides)
+
+        with mock_cli_settings(visualizer=visualizer):
+            collapsible = visualizer._create_event_collapsible(event)
+
+        assert collapsible is not None
+        assert str(collapsible.title) == expected_title
+        assert "UNKNOWN" not in str(collapsible.title)
+
+    @pytest.mark.parametrize(
+        ("overrides", "has_error_color"),
+        [
+            ({}, False),
+            ({"blocked": True, "exit_code": 2}, True),
+            ({"success": False, "exit_code": 1}, True),
+        ],
+    )
+    def test_hook_event_symbol_color(
+        self, visualizer, mock_cli_settings, overrides, has_error_color: bool
+    ):
+        """Blocked or failed hooks use error styling; successful hooks do not."""
+        from openhands_cli.theme import OPENHANDS_THEME
+        from openhands_cli.tui.widgets.richlog_visualizer import _get_event_symbol_color
+
+        event = self._make_hook_event(**overrides)
+
+        symbol_color = _get_event_symbol_color(event)
+        if has_error_color:
+            assert symbol_color == OPENHANDS_THEME.error
+        else:
+            assert symbol_color == "#ffffff"
 
 
 class TestDefaultCellsExpandedSetting:

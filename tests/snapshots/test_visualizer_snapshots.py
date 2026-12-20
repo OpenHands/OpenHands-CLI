@@ -11,7 +11,8 @@ from textual.app import App, ComposeResult
 from textual.containers import VerticalScroll
 from textual.widgets import Static
 
-from openhands.sdk.event import ActionEvent
+from openhands.sdk.event import ActionEvent, HookExecutionEvent
+from openhands.sdk.event.hook_execution import HookEventType
 from openhands.sdk.llm import MessageToolCall
 from openhands.sdk.tool.builtins.finish import FinishAction
 from openhands.sdk.tool.builtins.think import ThinkAction
@@ -121,6 +122,27 @@ def _create_think_action_event(thought: str) -> ActionEvent:
     )
 
 
+def _create_hook_execution_event(
+    hook_event_type: HookEventType,
+    *,
+    success: bool = True,
+    blocked: bool = False,
+    exit_code: int = 0,
+    reason: str | None = None,
+    tool_name: str | None = None,
+) -> HookExecutionEvent:
+    """Create a HookExecutionEvent for snapshot testing."""
+    return HookExecutionEvent(
+        hook_event_type=hook_event_type,
+        hook_command='echo \'{"decision": "allow"}\'',
+        tool_name=tool_name,
+        success=success,
+        blocked=blocked,
+        exit_code=exit_code,
+        reason=reason,
+    )
+
+
 class TestVisualizerSnapshots:
     """Snapshot tests for the ConversationVisualizer."""
 
@@ -128,6 +150,21 @@ class TestVisualizerSnapshots:
         """Verify finish action has proper left padding to align with user message."""
         events = [_create_finish_action_event("Task completed successfully!")]
         assert snap_compare(VisualizerTestApp(events), terminal_size=(80, 12))
+
+    def test_hook_execution_events(self, snap_compare):
+        """Verify hook events render readable titles instead of UNKNOWN Event."""
+        events = [
+            _create_hook_execution_event("Stop"),
+            _create_hook_execution_event(
+                "PreToolUse",
+                success=False,
+                blocked=True,
+                exit_code=2,
+                reason="Blocked by policy",
+                tool_name="terminal",
+            ),
+        ]
+        assert snap_compare(VisualizerTestApp(events), terminal_size=(80, 16))
 
     def test_think_action_padding(self, snap_compare):
         """Verify think action has proper left padding to align with user message."""

@@ -14,6 +14,7 @@ from openhands.sdk.conversation.visualizer.base import ConversationVisualizerBas
 from openhands.sdk.event import (
     ActionEvent,
     AgentErrorEvent,
+    HookExecutionEvent,
     MessageEvent,
     ObservationEvent,
     PauseEvent,
@@ -80,6 +81,10 @@ def _get_event_symbol_color(event: Event) -> str:
         return OPENHANDS_THEME.error or DEFAULT_COLOR
     elif isinstance(event, ConversationErrorEvent):
         return OPENHANDS_THEME.error or DEFAULT_COLOR
+    elif isinstance(event, HookExecutionEvent):
+        if event.blocked or not event.success:
+            return OPENHANDS_THEME.error or DEFAULT_COLOR
+        return DEFAULT_COLOR
     elif isinstance(event, PauseEvent):
         return OPENHANDS_THEME.primary
     elif isinstance(event, Condensation):
@@ -755,6 +760,17 @@ class ConversationVisualizer(ConversationVisualizerBase):
 
         return self._create_event_collapsible(event)
 
+    def _build_hook_execution_title(self, event: HookExecutionEvent) -> str:
+        """Build a descriptive title for a hook execution event."""
+        hook = event.hook_event_type
+        if event.tool_name:
+            hook = f"{hook} ({event.tool_name})"
+        if event.blocked:
+            return f"Hook Blocked: {hook}"
+        if event.success:
+            return f"Hook Executed: {hook}"
+        return f"Hook Failed: {hook}"
+
     def _create_titled_collapsible(
         self, event: Event, fallback_title: str
     ) -> Collapsible:
@@ -812,6 +828,14 @@ class ConversationVisualizer(ConversationVisualizerBase):
             )
             self._pending_actions[event.tool_call_id] = (event, collapsible)
             return collapsible
+
+        if isinstance(event, HookExecutionEvent):
+            title = self._build_hook_execution_title(event)
+            return self._make_collapsible(
+                content,
+                f"{self._get_agent_prefix()}{title}",
+                event,
+            )
 
         fallback_titles: list[tuple[type[Event], str]] = [
             (ObservationEvent, "Observation"),
