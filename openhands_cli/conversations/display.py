@@ -1,5 +1,6 @@
 """Display utilities for conversation listing."""
 
+import json
 from datetime import datetime
 
 from rich.console import Console
@@ -64,6 +65,24 @@ def display_recent_conversations(limit: int = 15) -> None:
         "openhands --resume <conversation-id>",
         style=f"{OPENHANDS_THEME.primary} bold",
     )
+
+
+def display_conversations_json(limit: int = 100) -> None:
+    """Write recent local conversation metadata as a single JSON array."""
+    conversations = LocalFileStore().list_conversations(limit=limit)
+    records = [
+        {
+            "id": conv.id,
+            "created_at": (
+                conv.created_at
+                if conv.created_at.tzinfo is not None
+                else conv.created_at.astimezone()
+            ).isoformat(),
+            "title": conv.title,
+        }
+        for conv in conversations
+    ]
+    print(json.dumps(records))
 
 
 def _format_date(dt: datetime) -> str:

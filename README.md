@@ -149,7 +149,13 @@ openhands --headless --json -t "Create a Flask app"
 openhands --resume              # list recent conversations
 openhands --resume <id>         # resume specific conversation
 openhands --resume --last       # resume most recent
+openhands conversations list --json  # list local history as JSON
 ```
+
+The JSON listing returns up to 100 local conversations (newest first), with their
+full IDs, ISO 8601 creation timestamps, and first user message titles (or `null`).
+Use `--limit N` to change the number of records returned; an empty store returns
+`[]`. The command does not start or resume a conversation.
 
 ## Documentation
 
