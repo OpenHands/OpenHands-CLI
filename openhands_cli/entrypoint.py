@@ -97,6 +97,20 @@ def main() -> None:
     parser = create_main_parser()
     args = parser.parse_args()
 
+    if args.command == "conversations":
+        from openhands_cli.conversations.display import (
+            display_conversations_json,
+            display_recent_conversations,
+        )
+
+        if args.limit <= 0:
+            parser.error("--limit must be positive")
+        if args.conversations_json:
+            display_conversations_json(limit=args.limit)
+        else:
+            display_recent_conversations(limit=args.limit)
+        return
+
     # Handle --json flag (only works with --headless)
     json_mode = args.json and args.headless
 
